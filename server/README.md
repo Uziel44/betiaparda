@@ -1,4 +1,4 @@
-# Servidor de Diario fin del mundo
+# Servidor de Diario del fin del mundo
 
 Un solo proceso Node/Express que sirve la web y la API del panel (`/admin.html`).
 Mismo esquema que Ana María Florería. Sin base de datos: los poemas viven en `data/poemas.json`,

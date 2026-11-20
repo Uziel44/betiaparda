@@ -1,5 +1,5 @@
 /* ==========================================================================
-   MÉTRICAS · Diario fin del mundo
+   MÉTRICAS · Diario del fin del mundo
    Manda eventos anónimos a /api/metricas (ver server/server.js) para la pestaña
    Métricas del panel (admin.html). Un identificador aleatorio por navegador para
    contar personas distintas, sin IP ni datos personales.

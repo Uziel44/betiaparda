@@ -891,3 +891,205 @@
   @media (max-width: 360px) {
     .nav-links a[href="#sobre"] { display: none; }
   }
+
+  /* ---------- ACORDEÓN DE INSTAGRAM ("Conoce a Waldo Orozco") ---------- */
+  /* Idea: galería de paneles que se abren (como la de obras de Caldén). Sin JS queda una grilla de tarjetas. */
+  .ig-controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: flex-end;
+    margin: 0 0 16px;
+  }
+
+  .ig-controls[hidden] { display: none; }
+
+  .ig-controls button {
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    background: transparent;
+    color: var(--ink);
+    border: 1px solid var(--ink-soft);
+    border-radius: 99px;
+    font: 600 0.75rem var(--font-ui);
+    cursor: pointer;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+
+  .ig-controls button:hover { border-color: var(--ink); }
+
+  .ig-controls button[aria-pressed="true"] {
+    background: var(--ink);
+    color: var(--bg);
+    border-color: var(--ink);
+  }
+
+  /* Sin JS (o antes de que cargue): tarjetas en grilla */
+  .ig-accordion {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+    gap: 16px;
+  }
+
+  .ig-panel {
+    position: relative;
+    background: var(--bg-raised);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    overflow: hidden;
+  }
+
+  .ig-link { display: block; color: inherit; text-decoration: none; }
+
+  .ig-link img {
+    display: block;
+    width: 100%;
+    height: auto;   /* el atributo height de la imagen no debe ganarle a la proporción */
+    aspect-ratio: 1;
+    object-fit: cover;
+    object-position: 50% 40%;
+  }
+
+  .ig-index { display: none; }
+
+  .ig-copy { display: block; padding: 16px; }
+
+  .ig-micro {
+    display: block;
+    margin: 0 0 8px;
+    font-size: 0.68rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-soft);
+  }
+
+  .ig-title {
+    display: block;
+    margin: 0 0 8px;
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 1.1rem;
+    line-height: 1.25;
+  }
+
+  .ig-text { display: block; font-size: 0.85rem; line-height: 1.55; color: var(--ink-soft); }
+
+  .ig-cta {
+    display: inline-block;
+    margin-top: 12px;
+    font-size: 0.78rem;
+    font-weight: 500;
+    border-bottom: 1px solid currentColor;
+    padding-bottom: 1px;
+  }
+
+  /* Con JS: acordeón. El panel abierto crece ~7 veces más que los cerrados */
+  .ig-accordion.ig-ready {
+    display: flex;
+    gap: 8px;
+    height: 520px;
+    overflow: hidden;
+  }
+
+  .ig-ready .ig-panel {
+    flex: 1 1 0;
+    min-width: 0;
+    background: var(--ink);
+    color: #fff;
+    border: 0;
+    isolation: isolate;
+    transition: flex-grow 0.5s cubic-bezier(.22, .61, .36, 1);
+  }
+
+  .ig-ready .ig-panel.is-active { flex-grow: 6.9; }
+
+  .ig-ready .ig-link { position: absolute; inset: 0; }
+
+  .ig-ready .ig-link:focus-visible { outline: 2px solid #fff; outline-offset: -5px; }
+
+  .ig-ready .ig-link img {
+    position: absolute;
+    inset: 0;
+    height: 100%;
+    aspect-ratio: auto;
+  }
+
+  /* Los paneles cerrados se ven apagados; el abierto, a todo color */
+  .ig-ready .ig-panel::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: rgba(21, 22, 27, 0.4);
+    pointer-events: none;
+    transition: opacity 0.4s ease;
+  }
+
+  .ig-ready .ig-panel.is-active::after { opacity: 0; }
+
+  .ig-ready .ig-index {
+    display: block;
+    position: absolute;
+    left: 14px;
+    top: 14px;
+    z-index: 2;
+    padding: 3px 7px;
+    border-radius: 3px;
+    background: rgba(21, 22, 27, 0.72);
+    color: #fff;
+    font-size: 0.7rem;
+    font-weight: 600;
+    pointer-events: none;
+  }
+
+  .ig-ready .ig-copy {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    padding: 22px;
+    background: rgba(21, 22, 27, 0.86);
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 0.2s ease, visibility 0s linear 0.2s;
+  }
+
+  .ig-ready .is-active .ig-copy {
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 0.3s ease 0.15s, visibility 0s;
+  }
+
+  .ig-ready .ig-micro { color: #cfd5de; }
+  .ig-ready .ig-title { color: #fff; font-size: clamp(1.1rem, 2vw, 1.5rem); }
+
+  .ig-ready .ig-text {
+    color: #dfe3ea;
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+
+  .ig-ready .ig-cta { color: #fff; }
+
+  .ig-profile { margin-top: 24px; }
+
+  @media (max-width: 1000px) {
+    .ig-accordion.ig-ready { height: 440px; }
+    .ig-ready .ig-copy { padding: 18px; }
+  }
+
+  /* Celular: se apila en vertical; el panel abierto muestra la imagen arriba y el texto abajo */
+  @media (max-width: 700px) {
+    .ig-controls { justify-content: flex-start; }
+    .ig-accordion.ig-ready { height: auto; flex-direction: column; overflow: visible; }
+    .ig-ready .ig-panel { flex: none; height: 74px; }
+    .ig-ready .ig-panel.is-active { flex-grow: 0; height: auto; }
+    .ig-ready .is-active .ig-link { position: relative; inset: auto; display: grid; grid-template-rows: 300px auto; }
+    .ig-ready .is-active .ig-link img { position: relative; height: 300px; }
+    .ig-ready .is-active .ig-copy { position: relative; }
+    .ig-ready .ig-panel:not(.is-active) .ig-link img { object-position: center 45%; }
+  }

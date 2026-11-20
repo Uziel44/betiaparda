@@ -2,7 +2,7 @@
   "name": "bestia-parda-server",
   "version": "1.0.0",
   "private": true,
-  "description": "Servidor de Diario fin del mundo: sirve la web y la API del panel (poemas, imagenes y metricas).",
+  "description": "Servidor de Diario del fin del mundo: sirve la web y la API del panel (poemas, imagenes y metricas).",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",

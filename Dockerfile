@@ -1,4 +1,4 @@
-# Diario fin del mundo (Waldo Orozco): la web y su panel en un solo contenedor.
+# Diario del fin del mundo (Waldo Orozco): la web y su panel en un solo contenedor.
 #
 # Se construye desde el docker-compose de plexipedidos (servicio "bestiaparda",
 # build: /home/deploy/bestiaparda). A diferencia de la florería, acá el mismo servidor Node
@@ -17,6 +17,8 @@ COPY server/ ./
 # originales ni capturas sueltas.
 WORKDIR /app
 COPY index.html admin.html styles.css script.js metricas.js admin.css admin.js hero.jpg 03.jpeg banner.mp4 wolf-running.mp4 ./
+# Portadas de las publicaciones de Instagram del acordeón "Conoce a Waldo Orozco"
+COPY ig/ ./ig/
 
 # data/ (poemas.json + uploads/ + metricas.ndjson) se monta como volumen: sin él, cada deploy
 # borraría los poemas, las imágenes y las métricas. Se crea con dueño "node" para que el volumen

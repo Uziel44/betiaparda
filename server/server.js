@@ -1,6 +1,6 @@
 'use strict';
 /* ============================================================
-   Servidor de Diario fin del mundo (Waldo Orozco)
+   Servidor de Diario del fin del mundo (Waldo Orozco)
    ------------------------------------------------------------
    Mismo esquema que el de Ana Maria Floreria: un proceso Node/Express que sirve
    el sitio estatico (lista blanca) y la API del panel (admin.html).
@@ -188,6 +188,12 @@ const enviarPublico = (nombre) => (req, res, next) =>
 
 app.get('/', enviarPublico('index.html'));
 for (const nombre of PUBLICOS) app.get('/' + nombre, enviarPublico(nombre));
+
+// Portadas de las publicaciones de Instagram ("Conoce a Waldo Orozco"): solo la carpeta ig/ (imagenes).
+app.use('/ig', express.static(path.join(RAIZ_WEB, 'ig'), {
+  dotfiles: 'ignore', index: false, maxAge: '30d',
+  setHeaders: (res) => res.setHeader('X-Content-Type-Options', 'nosniff'),
+}));
 
 // Imagenes subidas: nombres aleatorios e inmutables -> cache largo.
 app.use('/uploads', express.static(UPLOADS_DIR, {
