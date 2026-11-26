@@ -8,6 +8,7 @@
    PUBLICO
      GET  /api/poemas                -> poemas visibles, del mas nuevo al mas viejo
      GET  /poema/:id                 -> la web con la vista previa (Open Graph) de ese poema, para compartir
+     GET  /api/poema-del-dia         -> { fecha, poema }: uno distinto cada dia, sin repetir hasta recorrer todos
      GET  /uploads/<archivo>         -> imagenes subidas desde el panel
      POST /api/metricas              -> registra un evento de la pagina (visita, poema abierto...)
    LOGIN
@@ -263,6 +264,44 @@ api.use(express.json({ limit: '64kb' })); // no afecta a la subida binaria (otro
 
 api.get('/poemas', (req, res) => {
   res.json(ordenados(leer()).filter((p) => p.visible));
+});
+
+/* ------------------------------------------------------------
+   Poema del dia: se elige al azar entre los visibles que todavia no salieron; cuando salieron todos, empieza
+   otra vuelta. Se elige con la primera visita del dia (hora de Argentina), sin tareas programadas, y queda
+   guardado en data/poema-del-dia.json: todos ven el mismo y sobrevive a reinicios y despliegues.
+   Es todo sincrono, asi que dos visitas a la vez no pueden elegir dos poemas distintos.
+   ------------------------------------------------------------ */
+const ARCHIVO_DIA = path.join(DATA_DIR, 'poema-del-dia.json');
+
+function poemaDelDia() {
+  const visibles = leer().filter((p) => p.visible);
+  if (!visibles.length) return null;
+  const hoy = diaDe(Date.now());
+  let estado = {};
+  try { estado = JSON.parse(fs.readFileSync(ARCHIVO_DIA, 'utf8')); } catch (_) { /* primera vez */ }
+
+  if (estado.fecha === hoy) {
+    const actual = visibles.find((p) => p.id === estado.id);
+    if (actual) return { fecha: hoy, poema: actual }; // si hoy lo ocultaron o borraron, se elige otro
+  }
+
+  let vistos = new Set(Array.isArray(estado.vistos) ? estado.vistos : []);
+  let pendientes = visibles.filter((p) => !vistos.has(p.id));
+  if (!pendientes.length) { // vuelta completa: se empieza de nuevo, sin repetir el ultimo
+    vistos = new Set();
+    pendientes = visibles.length > 1 ? visibles.filter((p) => p.id !== estado.id) : visibles;
+  }
+  const elegido = pendientes[crypto.randomInt(pendientes.length)];
+  vistos.add(elegido.id);
+  escribirAtomico(ARCHIVO_DIA, { fecha: hoy, id: elegido.id, vistos: [...vistos] });
+  return { fecha: hoy, poema: elegido };
+}
+
+api.get('/poema-del-dia', (req, res) => {
+  const dia = poemaDelDia();
+  if (!dia) return res.status(404).json({ error: 'No hay poemas publicados.' });
+  res.json(dia);
 });
 
 api.post('/login', limitadorLogin, ah(async (req, res) => {

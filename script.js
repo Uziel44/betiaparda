@@ -164,7 +164,7 @@
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-compartir]');
     if (!b) return;
-    var p = POEMS.find(function (q) { return q.id === b.getAttribute('data-compartir'); });
+    var p = buscarPoema(b.getAttribute('data-compartir'));
     if (!p) return;
     navigator.share({ title: cleanTitle(p.t), text: '«' + cleanTitle(p.t) + '» — Waldo Orozco', url: enlacePoema(p) })
       .catch(function (error) {
@@ -177,6 +177,106 @@
         }, function () { /* sin portapapeles: queda el botón de WhatsApp */ });
       });
   });
+
+  // "Poema del día": lo elige el servidor (uno distinto cada día, sin repetir hasta recorrer todos).
+  // Sin servidor el bloque queda oculto.
+  var delDia = null;
+  function buscarPoema(id) {
+    return POEMS.find(function (q) { return q.id === id; }) || (delDia && delDia.id === id ? delDia : null);
+  }
+  // Las fotos de Blogger se piden en tamaño reducido: algunas originales pesan más de 1 MB
+  function imagenChica(u) {
+    if (/\/s\d+(-[a-z0-9-]+)?\//.test(u)) return u.replace(/\/s\d+(-[a-z0-9-]+)?\//, '/s800/');
+    if (/blogger\.googleusercontent\.com\/img\/a\//.test(u)) return u.replace(/=[a-z]\d+[^/]*$/, '') + '=s800';
+    return u;
+  }
+  function mostrarPoemaDelDia(seccion, p, fecha) {
+    delDia = p;
+    var caja = document.getElementById('poemaDia');
+    caja.replaceChildren();
+    document.getElementById('diaFecha').textContent = Number(fecha.slice(8, 10)) + ' de ' + MESES[Number(fecha.slice(5, 7)) - 1];
+    if (p.img) {
+      var im = document.createElement('img');
+      im.className = 'dia-img';
+      im.alt = '';
+      im.src = imagenChica(p.img);
+      im.addEventListener('error', function () {
+        if (im.getAttribute('src') !== p.img) { im.src = p.img; return; }
+        im.remove();
+        caja.classList.remove('con-imagen');
+      });
+      caja.appendChild(im);
+    }
+    caja.classList.toggle('con-imagen', !!p.img);
+    var cuerpo = document.createElement('div'); cuerpo.className = 'dia-cuerpo';
+    var d = document.createElement('p'); d.className = 'card-date'; d.textContent = fmtDate(p.d);
+    var t = document.createElement('h3'); t.textContent = cleanTitle(p.t);
+    var x = document.createElement('div'); x.className = 'dia-texto'; x.textContent = p.x;
+    var acciones = document.createElement('div'); acciones.className = 'poem-actions';
+    acciones.appendChild(botonWhatsApp(p));
+    if (PUEDE_COMPARTIR) acciones.appendChild(botonCompartir(p));
+    acciones.appendChild(botonCopiar(p));
+    cuerpo.append(d, t, x, acciones);
+    caja.appendChild(cuerpo);
+    seccion.hidden = false;
+    // Se muestra la primera parte; al tocar el texto o "Seguir leyendo" se agranda ahí mismo
+    x.id = 'diaTexto';
+    var mas = document.createElement('button');
+    mas.type = 'button';
+    mas.className = 'dia-mas';
+    mas.setAttribute('aria-controls', x.id);
+    function agrandar(abierto) {
+      x.classList.toggle('abierto', abierto);
+      x.classList.toggle('recortado', !abierto);
+      mas.setAttribute('aria-expanded', String(abierto));
+      mas.textContent = abierto ? 'Ver menos' : 'Seguir leyendo';
+    }
+    // El botón solo aparece si queda texto oculto (se revisa otra vez al cargar la tipografía y al cambiar el ancho)
+    function revisar() {
+      if (mas.parentNode || x.scrollHeight <= x.clientHeight + 4) return;
+      agrandar(false);
+      cuerpo.insertBefore(mas, acciones);
+    }
+    mas.addEventListener('click', function () {
+      var abrir = !x.classList.contains('abierto');
+      agrandar(abrir);
+      if (abrir) track('abrir_poema', { poemaId: p.id });
+      else if (caja.getBoundingClientRect().top < 0) caja.scrollIntoView({ block: 'start' });
+    });
+    x.addEventListener('click', function () {
+      if (x.classList.contains('recortado')) mas.click();
+    });
+    revisar();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(revisar);
+    window.addEventListener('resize', revisar);
+  }
+  function cargarPoemaDelDia() {
+    var seccion = document.getElementById('poema-del-dia');
+    if (!seccion || !window.fetch || location.protocol === 'file:') return;
+    fetch('/api/poema-del-dia', { headers: { Accept: 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (dia) { mostrarPoemaDelDia(seccion, mapApi([dia.poema])[0], dia.fecha); })
+      .catch(function () { /* sin servidor o sin poemas: el bloque no se muestra */ });
+  }
+
+  // Sin servidor (index.html abierta con doble clic o con Live Server) se elige en el navegador, con la misma idea:
+  // uno distinto cada día y sin repetir hasta recorrer todos. Puede no coincidir con el de la web publicada.
+  function elegirSinServidor() {
+    var seccion = document.getElementById('poema-del-dia');
+    if (!seccion || delDia || !POEMS.length) return;
+    var fecha = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Argentina/Buenos_Aires' }).format(new Date());
+    var dia = Math.floor(Date.parse(fecha + 'T00:00:00Z') / 86400000);
+    var n = POEMS.length;
+    // Orden mezclado, distinto en cada vuelta, con un azar repetible (la semilla es el número de vuelta)
+    var orden = POEMS.map(function (p) { return p.id; }).sort();
+    var semilla = Math.floor(dia / n) + 1;
+    for (var i = n - 1; i > 0; i--) {
+      semilla = (semilla * 48271) % 2147483647;
+      var j = semilla % (i + 1);
+      var tmp = orden[i]; orden[i] = orden[j]; orden[j] = tmp;
+    }
+    mostrarPoemaDelDia(seccion, buscarPoema(orden[dia % n]), fecha);
+  }
 
   function renderCards(animate) {
     cards.replaceChildren();
@@ -256,7 +356,7 @@
   var reader = document.getElementById('reader');
   var lastFocus = null;
   function openPoem(id) {
-    var p = POEMS.find(function (q) { return q.id === id; });
+    var p = buscarPoema(id);
     if (!p) return;
     document.getElementById('readerDate').textContent = fmtDate(p.d);
     document.getElementById('readerTitle').textContent = cleanTitle(p.t);
@@ -359,6 +459,7 @@
       if (!Array.isArray(window.POEMAS_ANTIGUOS)) return;
       apiLoaded = true;   // con los antiguos el archivo está completo: cada año cuenta lo real
       setPoems(mapApi(FALLBACK.concat(window.POEMAS_ANTIGUOS)), false);
+      elegirSinServidor();
     };
     document.head.appendChild(s);
   }
@@ -659,4 +760,5 @@
 
   loadPoems();
   boot();
+  cargarPoemaDelDia();
 })();

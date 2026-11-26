@@ -48,7 +48,7 @@ y no manda métricas. Para ver los cambios hechos en el panel hay que entrar por
 
 ## API (resumen)
 
-Público: `GET /api/poemas` · `GET /poema/:id` (la web con la vista previa de ese poema, para compartir; la dirección base de las etiquetas es `SITIO_URL`, por defecto https://findelmundo.plexi.com.ar) · `POST /api/metricas` · `POST /api/login`.
+Público: `GET /api/poemas` · `GET /api/poema-del-dia` (uno distinto cada día de Argentina, sin repetir hasta recorrer todos; lo que ya salió queda en `data/poema-del-dia.json`) · `GET /poema/:id` (la web con la vista previa de ese poema, para compartir; la dirección base de las etiquetas es `SITIO_URL`, por defecto https://findelmundo.plexi.com.ar) · `POST /api/metricas` · `POST /api/login`.
 Con `Authorization: Bearer <token>`: `GET|POST /api/admin/poemas`, `PUT|DELETE /api/admin/poemas/:id`,
 `POST /api/admin/imagen` (cuerpo binario `image/jpeg|png|webp`), `GET /api/admin/metricas`.
 Errores: `{ "error": "mensaje" }`. Límites: 10 intentos de login / 15 min por IP.
