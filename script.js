@@ -85,6 +85,99 @@
     });
   }
 
+  // Cada poema tiene su dirección propia (la arma el servidor en /poema/<id>) y un botón para mandarla por WhatsApp.
+  // La misma lógica sirve para las tarjetas y para el lector, es decir, para todos los poemas.
+  var SITIO = location.protocol === 'file:' ? 'https://findelmundo.plexi.com.ar' : location.origin;
+  var ICONO_WA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2.3-1-1 1.1c-1.4-.6-2.1-1.4-2.7-2.7l1.1-1-1-2.3L9 8.5z"/></svg>';
+  function enlacePoema(p) { return SITIO + '/poema/' + encodeURIComponent(p.id); }
+  function enlaceWhatsApp(p) {
+    return 'https://wa.me/?text=' + encodeURIComponent('«' + cleanTitle(p.t) + '» — Waldo Orozco\n' + enlacePoema(p));
+  }
+  function botonWhatsApp(p) {
+    var a = document.createElement('a');
+    a.className = 'share-wa';
+    a.href = enlaceWhatsApp(p);
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.innerHTML = ICONO_WA + '<span>Compartir por WhatsApp</span>';
+    a.setAttribute('aria-label', 'Compartir «' + cleanTitle(p.t) + '» por WhatsApp');
+    return a;
+  }
+
+  var ICONO_COPIAR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>';
+  function botonCopiar(p) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'copy-link';
+    b.setAttribute('data-enlace', enlacePoema(p));
+    b.innerHTML = ICONO_COPIAR + '<span aria-live="polite">Copiar enlace</span>';
+    return b;
+  }
+
+  // Copia al portapapeles. Si el navegador no lo permite (viejo, o el que traen algunas apps), usa el método
+  // anterior; el campo va junto al botón porque con el lector abierto el resto de la página queda inactivo.
+  function copiarTexto(texto, junto) {
+    function aLaAntigua() {
+      return new Promise(function (ok, mal) {
+        var campo = document.createElement('textarea');
+        campo.value = texto;
+        campo.setAttribute('readonly', '');
+        campo.style.cssText = 'position:absolute;left:-9999px';
+        junto.parentNode.appendChild(campo);
+        campo.select();
+        var hecho = false;
+        try { hecho = document.execCommand('copy'); } catch (e) { /* no disponible */ }
+        campo.remove();
+        if (hecho) ok(); else mal();
+      });
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(texto).catch(aLaAntigua);
+    return aLaAntigua();
+  }
+
+  // Un solo manejador para todos los botones "Copiar enlace" (tarjetas y lector)
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-enlace]');
+    if (!b) return;
+    var etiqueta = b.querySelector('span');
+    copiarTexto(b.getAttribute('data-enlace'), b)
+      .then(function () { return 'Enlace copiado'; }, function () { return 'No se pudo copiar'; })
+      .then(function (mensaje) {
+        etiqueta.textContent = mensaje;
+        window.clearTimeout(b.avisoTimer);
+        b.avisoTimer = window.setTimeout(function () { etiqueta.textContent = 'Copiar enlace'; }, 2200);
+      });
+  });
+
+  // "Compartir": abre el menú del teléfono (Web Share API). El botón solo aparece donde el navegador la tiene.
+  var PUEDE_COMPARTIR = typeof navigator.share === 'function';
+  var ICONO_COMPARTIR = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>';
+  function botonCompartir(p) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'share-native';
+    b.setAttribute('data-compartir', p.id);
+    b.innerHTML = ICONO_COMPARTIR + '<span aria-live="polite">Compartir</span>';
+    return b;
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-compartir]');
+    if (!b) return;
+    var p = POEMS.find(function (q) { return q.id === b.getAttribute('data-compartir'); });
+    if (!p) return;
+    navigator.share({ title: cleanTitle(p.t), text: '«' + cleanTitle(p.t) + '» — Waldo Orozco', url: enlacePoema(p) })
+      .catch(function (error) {
+        if (error && error.name === 'AbortError') return; // la persona cerró el menú
+        // El navegador dice tenerla pero falla (pasa dentro de algunas apps): se copia el enlace
+        var etiqueta = b.querySelector('span');
+        copiarTexto(enlacePoema(p), b).then(function () {
+          etiqueta.textContent = 'Enlace copiado';
+          window.setTimeout(function () { etiqueta.textContent = 'Compartir'; }, 2200);
+        }, function () { /* sin portapapeles: queda el botón de WhatsApp */ });
+      });
+  });
+
   function renderCards(animate) {
     cards.replaceChildren();
     POEMS.forEach(function (p) {
@@ -106,11 +199,11 @@
       var t = document.createElement('h3'); t.textContent = cleanTitle(p.t);
       var x = document.createElement('div'); x.className = 'card-text'; x.textContent = p.x;
       art.appendChild(d); art.appendChild(t); art.appendChild(x);
-      if (p.u) {
-        var l = document.createElement('a'); l.className = 'card-src'; l.href = p.u; l.target = '_blank'; l.rel = 'noopener'; l.textContent = 'Ver en el blog original';
-        l.addEventListener('click', function () { track('click_blog', { poemaId: p.id }); });
-        art.appendChild(l);
-      }
+      var acciones = document.createElement('div'); acciones.className = 'poem-actions';
+      acciones.appendChild(botonWhatsApp(p));
+      if (PUEDE_COMPARTIR) acciones.appendChild(botonCompartir(p));
+      acciones.appendChild(botonCopiar(p));
+      art.appendChild(acciones);
       cards.appendChild(art);
     });
   }
@@ -148,6 +241,16 @@
     renderCards(animate);
     renderStones(animate);
     if (currentYear !== null) openYear(currentYear, true);
+    abrirPendiente();
+  }
+
+  // Si se entra por /poema/<id>, ese poema se abre en cuanto está cargado (los antiguos llegan con la API)
+  var pendiente = (location.pathname.match(/^\/poema\/([\w.\-]+)\/?$/) || [])[1] || null;
+  function abrirPendiente() {
+    if (!pendiente || !POEMS.some(function (q) { return q.id === pendiente; })) return;
+    var id = pendiente;
+    pendiente = null;
+    openPoem(id);
   }
 
   var reader = document.getElementById('reader');
@@ -158,10 +261,16 @@
     document.getElementById('readerDate').textContent = fmtDate(p.d);
     document.getElementById('readerTitle').textContent = cleanTitle(p.t);
     document.getElementById('readerText').textContent = p.x;
-    var src = document.getElementById('readerSrc');
-    src.hidden = !p.u;
-    src.href = p.u || '#';
-    src.onclick = function () { track('click_blog', { poemaId: p.id }); };
+    var wa = document.getElementById('readerShare');
+    wa.href = enlaceWhatsApp(p);
+    var nativo = document.getElementById('readerNative');
+    nativo.hidden = !PUEDE_COMPARTIR;
+    nativo.setAttribute('data-compartir', p.id);
+    nativo.querySelector('span').textContent = 'Compartir';
+    var copiar = document.getElementById('readerCopy');
+    copiar.setAttribute('data-enlace', enlacePoema(p));
+    copiar.querySelector('span').textContent = 'Copiar enlace';
+    wa.setAttribute('aria-label', 'Compartir «' + cleanTitle(p.t) + '» por WhatsApp');
     var img = document.getElementById('readerImg');
     img.hidden = !p.img;
     if (p.img) img.src = p.img; else img.removeAttribute('src');
@@ -182,6 +291,11 @@
   // Al cerrar: se libera el scroll y el foco vuelve a la tarjeta que abrió el lector
   reader.addEventListener('close', function () {
     document.documentElement.style.overflow = '';
+    // Si se había entrado por el enlace de un poema, la dirección vuelve a la portada
+    if (/^\/poema\//.test(location.pathname)) {
+      history.replaceState(null, '', '/');
+      document.title = 'Diario del fin del mundo — poemas de Waldo Orozco';
+    }
     if (lastFocus && document.contains(lastFocus)) lastFocus.focus();
   });
 

@@ -7,6 +7,7 @@
 
    PUBLICO
      GET  /api/poemas                -> poemas visibles, del mas nuevo al mas viejo
+     GET  /poema/:id                 -> la web con la vista previa (Open Graph) de ese poema, para compartir
      GET  /uploads/<archivo>         -> imagenes subidas desde el panel
      POST /api/metricas              -> registra un evento de la pagina (visita, poema abierto...)
    LOGIN
@@ -187,6 +188,58 @@ const enviarPublico = (nombre) => (req, res, next) =>
   res.sendFile(path.join(RAIZ_WEB, nombre), { dotfiles: 'ignore', maxAge: /\.(?:jpe?g|mp4)$/.test(nombre) ? '1d' : 0 }, (e) => e && next());
 
 app.get('/', enviarPublico('index.html'));
+
+/* ------------------------------------------------------------
+   Un enlace propio por poema: /poema/<id>
+   Es la misma index.html con el titulo, los primeros versos y la imagen del poema en las etiquetas
+   Open Graph (WhatsApp y Facebook no ejecutan JavaScript: leen esto). script.js abre el poema.
+   ------------------------------------------------------------ */
+const SITIO = (process.env.SITIO_URL || 'https://findelmundo.plexi.com.ar').replace(/\/+$/, '');
+const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+function imagenParaCompartir(img) {
+  if (RE_UPLOAD.test(img || '')) return SITIO + img;
+  if (/^https:\/\//.test(img || '')) return img;
+  return SITIO + '/hero.jpg'; // sin imagen (o incrustada): la foto de la web
+}
+
+function resumen(texto) {
+  const plano = String(texto).replace(/\s+/g, ' ').trim();
+  return plano.length > 160 ? plano.slice(0, 157).replace(/\s+\S*$/, '') + '…' : plano;
+}
+
+function paginaDePoema(html, p) {
+  const titulo = escHtml(p.titulo);
+  const descripcion = escHtml(resumen(p.texto));
+  const url = `${SITIO}/poema/${encodeURIComponent(p.id)}`;
+  const etiquetas = [
+    `<link rel="canonical" href="${url}">`,
+    '<meta property="og:type" content="article">',
+    '<meta property="og:site_name" content="Diario del fin del mundo">',
+    '<meta property="og:locale" content="es_AR">',
+    `<meta property="og:title" content="${titulo}">`,
+    `<meta property="og:description" content="${descripcion}">`,
+    `<meta property="og:url" content="${url}">`,
+    `<meta property="og:image" content="${escHtml(imagenParaCompartir(p.imagen))}">`,
+    '<meta name="twitter:card" content="summary_large_image">',
+  ].join('\n');
+  // La pagina vive en /poema/..., asi que las rutas relativas (styles.css, hero.jpg, ig/...) pasan a ser desde la raiz.
+  // Los reemplazos van con funcion: un "$" en el texto de un poema no debe interpretarse.
+  return html
+    .replace(/\b(src|href|poster|data-src)="(?![a-z][a-z0-9+.-]*:|\/|#)([^"]+)"/gi, (m, atributo, ruta) => `${atributo}="/${ruta}"`)
+    .replace(/<title>[\s\S]*?<\/title>/, () => `<title>${titulo} — Waldo Orozco</title>`)
+    .replace(/<meta name="description"[^>]*>/, () => `<meta name="description" content="${descripcion}">`)
+    .replace('</head>', () => `${etiquetas}\n</head>`);
+}
+
+app.get('/poema/:id', (req, res, next) => {
+  const p = leer().find((x) => x.id === req.params.id && x.visible);
+  if (!p) return res.redirect(302, '/'); // borrado u oculto: a la portada
+  fs.readFile(path.join(RAIZ_WEB, 'index.html'), 'utf8', (err, html) => {
+    if (err) return next(err);
+    res.set('Cache-Control', 'no-cache').type('html').send(paginaDePoema(html, p));
+  });
+});
 for (const nombre of PUBLICOS) app.get('/' + nombre, enviarPublico(nombre));
 
 // Portadas de las publicaciones de Instagram ("Conoce a Waldo Orozco"): solo la carpeta ig/ (imagenes).

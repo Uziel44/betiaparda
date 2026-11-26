@@ -247,7 +247,20 @@
     <img class="reader-img" id="readerImg" alt="" hidden>
     <h3 id="readerTitle"></h3>
     <div class="reader-text" id="readerText"></div>
-    <a class="reader-src" id="readerSrc" href="#" target="_blank" rel="noopener">Ver en el blog original</a>
+    <div class="poem-actions">
+      <a class="share-wa" id="readerShare" href="#" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3L3 21z"/><path d="M9 8.5c0 3.6 2.9 6.5 6.5 6.5l1-1.6-2.3-1-1 1.1c-1.4-.6-2.1-1.4-2.7-2.7l1.1-1-1-2.3L9 8.5z"/></svg>
+        <span>Compartir por WhatsApp</span>
+      </a>
+      <button class="share-native" id="readerNative" type="button" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>
+        <span aria-live="polite">Compartir</span>
+      </button>
+      <button class="copy-link" id="readerCopy" type="button">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+        <span aria-live="polite">Copiar enlace</span>
+      </button>
+    </div>
   </div>
 </dialog>
 
